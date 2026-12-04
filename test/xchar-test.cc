@@ -105,8 +105,13 @@ struct custom_char {
   template <typename T>
   constexpr custom_char(T val) : value(static_cast<int>(val)) {}
 
-  operator int() const { return value; }
+  constexpr operator int() const { return value; }
 };
+
+namespace std {
+template <> struct char_traits<custom_char>
+    : fmt::detail::code_unit_traits<custom_char> {};
+}  // namespace std
 
 int to_ascii(custom_char c) { return c; }
 

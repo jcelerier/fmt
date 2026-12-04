@@ -513,10 +513,12 @@ struct formatter<std::chrono::time_point<std::chrono::system_clock, Duration>,
                                            '%', 'M', ':', '%', 'S'};
 };
 
+#if !defined(__cpp_inline_variables)
 template <typename Char, typename Duration>
 constexpr Char
     formatter<std::chrono::time_point<std::chrono::system_clock, Duration>,
               Char>::default_specs[];
+#endif
 
 template <typename Char> struct formatter<std::tm, Char> {
   template <typename ParseContext>
