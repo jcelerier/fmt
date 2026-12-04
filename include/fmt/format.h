@@ -434,6 +434,56 @@ using char8_type = char8_t;
 enum char8_type : unsigned char {};
 #endif
 
+// libc++ no longer supplies char_traits for user-defined character types.
+template <typename Char> struct code_unit_traits : std::char_traits<char> {
+  using char_type = Char;
+  static constexpr int_type to_int_type(Char c) { return static_cast<int>(c); }
+  static constexpr Char to_char_type(int_type c) { return static_cast<Char>(c); }
+  static constexpr bool eq(Char a, Char b) { return a == b; }
+  static constexpr bool lt(Char a, Char b) { return a < b; }
+  static FMT_CONSTEXPR void assign(Char& a, Char b) { a = b; }
+  static FMT_CONSTEXPR int compare(const Char* a, const Char* b, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+      if (lt(a[i], b[i])) return -1;
+      if (lt(b[i], a[i])) return 1;
+    }
+    return 0;
+  }
+  static FMT_CONSTEXPR size_t length(const Char* s) {
+    size_t n = 0;
+    while (!eq(s[n], Char())) ++n;
+    return n;
+  }
+  static FMT_CONSTEXPR const Char* find(const Char* s, size_t n, Char c) {
+    for (size_t i = 0; i < n; ++i)
+      if (eq(s[i], c)) return s + i;
+    return nullptr;
+  }
+  static FMT_CONSTEXPR Char* assign(Char* s, size_t n, Char c) {
+    for (size_t i = 0; i < n; ++i) s[i] = c;
+    return s;
+  }
+  static FMT_CONSTEXPR Char* copy(Char* dest, const Char* src, size_t n) {
+    for (size_t i = 0; i < n; ++i) dest[i] = src[i];
+    return dest;
+  }
+  static Char* move(Char* dest, const Char* src, size_t n) {
+    if (n != 0) std::memmove(dest, src, n * sizeof(Char));
+    return dest;
+  }
+};
+
+#ifndef __cpp_char8_t
+}  // namespace detail
+FMT_END_NAMESPACE
+namespace std {
+template <> struct char_traits<fmt::detail::char8_type>
+    : fmt::detail::code_unit_traits<fmt::detail::char8_type> {};
+}  // namespace std
+FMT_BEGIN_NAMESPACE
+namespace detail {
+#endif
+
 template <typename OutChar, typename InputIt, typename OutputIt>
 FMT_CONSTEXPR FMT_NOINLINE auto copy_str_noinline(InputIt begin, InputIt end,
                                                   OutputIt out) -> OutputIt {
@@ -2909,7 +2959,7 @@ constexpr auto operator""_a()
   return {};
 }
 #  else
-constexpr auto operator"" _a(const char* s, size_t) -> detail::udl_arg<char> {
+constexpr auto operator""_a(const char* s, size_t) -> detail::udl_arg<char> {
   return {s};
 }
 #  endif
@@ -2924,7 +2974,7 @@ constexpr auto operator"" _a(const char* s, size_t) -> detail::udl_arg<char> {
     std::string message = "The answer is {}"_format(42);
   \endrst
  */
-constexpr auto operator"" _format(const char* s, size_t n)
+constexpr auto operator""_format(const char* s, size_t n)
     -> detail::udl_formatter<char> {
   return {{s, n}};
 }

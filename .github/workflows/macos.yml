@@ -4,7 +4,11 @@ on: [push, pull_request]
 
 jobs:
   build:
-    runs-on: macos-10.15
+    runs-on: xcode-27
+    env:
+      # Also target Intel in the nested CMake consumer tests.
+      CMAKE_OSX_ARCHITECTURES: x86_64
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
     strategy:
       matrix:
         build_type: [Debug, Release]
@@ -12,26 +16,23 @@ jobs:
           - shared: -DBUILD_SHARED_LIBS=ON
 
     steps:
-    - uses: actions/checkout@v2
-
-    - name: Create Build Environment
-      run: cmake -E make_directory ${{runner.workspace}}/build
+    - uses: actions/checkout@v4
 
     - name: Configure
-      working-directory: ${{runner.workspace}}/build
       run: |
-        cmake -DCMAKE_BUILD_TYPE=${{matrix.build_type}} ${{matrix.shared}} \
+        cmake -S . -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=${{matrix.build_type}} ${{matrix.shared}} \
               -DCMAKE_CXX_VISIBILITY_PRESET=hidden -DCMAKE_VISIBILITY_INLINES_HIDDEN=ON \
-              -DFMT_DOC=OFF -DFMT_PEDANTIC=ON -DFMT_WERROR=ON $GITHUB_WORKSPACE
+              -DFMT_DOC=OFF -DFMT_PEDANTIC=ON -DFMT_WERROR=ON
 
     - name: Build
-      working-directory: ${{runner.workspace}}/build
+      working-directory: ${{runner.temp}}/build
       run: |
         threads=`sysctl -n hw.logicalcpu`
         cmake --build . --config ${{matrix.build_type}} --parallel $threads
+        lipo -verify_arch x86_64 bin/core-test
 
     - name: Test
-      working-directory: ${{runner.workspace}}/build
+      working-directory: ${{runner.temp}}/build
       run: ctest -C ${{matrix.build_type}}
       env:
         CTEST_OUTPUT_ON_FAILURE: True
